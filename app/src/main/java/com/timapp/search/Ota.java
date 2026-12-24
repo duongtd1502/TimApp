@@ -141,6 +141,11 @@ final class Ota {
         });
     }
 
+    /** Quay lai Cai dat ma chua cai xong (vi du bo qua hop thoai): cho bam lai. */
+    static void resumed() {
+        if (state == State.INSTALLING) set(info != null ? State.AVAILABLE : State.IDLE);
+    }
+
     /** Trinh cai dat bao ve: nguoi dung huy thi cho bam lai. */
     static void installerClosed(boolean cancelled, String message) {
         if (cancelled) set(info != null ? State.AVAILABLE : State.IDLE);

@@ -66,9 +66,9 @@ public final class SettingsActivity extends Activity {
         first.addView(preview, 0);
         ui.foot(box, "Kéo kính lúp tới cạnh dãy chấm trang, chạm một lần để lưu. Nhấn giữ nút ở màn hình chính cũng chỉnh được.");
 
-        overlay = ui.row(R.drawable.ic_layers, Ui.PURPLE, "Hiển thị trên ứng dụng khác").chevron()
+        overlay = ui.row(R.drawable.ic_layers, Ui.PURPLE, "Hiển thị nổi").chevron()
                 .tap(v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
-        usage = ui.row(R.drawable.ic_eye, Ui.TEAL, "Truy cập dữ liệu sử dụng").chevron()
+        usage = ui.row(R.drawable.ic_eye, Ui.TEAL, "Dữ liệu sử dụng").chevron()
                 .tap(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
         Ui.Row back = ui.row(R.drawable.ic_bolt, Ui.GREEN, "Cho phép chạy nền").chevron()
                 .tap(v -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
@@ -99,6 +99,7 @@ public final class SettingsActivity extends Activity {
         bind();
         if (Prefs.on(this)) OverlayService.sync(this);
         Ota.listen(onOta);
+        Ota.resumed();
         Ota.maybeCheck(this);
         bindUpdate();
     }
@@ -145,7 +146,7 @@ public final class SettingsActivity extends Activity {
     private void toggle() {
         boolean next = !(Prefs.on(this) && Settings.canDrawOverlays(this));
         if (next && !Settings.canDrawOverlays(this)) {
-            toast("Hãy cấp quyền hiển thị trên ứng dụng khác trước");
+            toast("Hãy bật quyền hiển thị nổi cho Tìm App trước");
             open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
             return;
         }
