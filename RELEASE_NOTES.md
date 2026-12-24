@@ -1,2 +1,3 @@
-- Tự kiểm tra và cài bản mới ngay trong app.
-- Giao diện cài đặt mới, có hình xem trước cỡ nút.
+- Nút tìm chỉ hiện ở màn hình chính. Thiếu quyền Dữ liệu sử dụng thì nút ẩn, không còn hiện đè lên app khác.
+- Bật quyền xong là nút chạy ngay, không cần mở lại app.
+- Sửa tiêu đề đè lên đồng hồ khi cuộn trang cài đặt.

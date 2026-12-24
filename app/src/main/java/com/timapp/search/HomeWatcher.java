@@ -59,11 +59,12 @@ final class HomeWatcher {
         bg.post(() -> {
             bg.removeCallbacks(tick);
             running = allowed(ctx);
-            if (!running) { report(true); return; }   // Chua cap quyen: luon hien nut
+            if (!running) { report(false); return; }   // Chua cap quyen: khong biet dang o dau nen an nut
             ResolveInfo r = ctx.getPackageManager().resolveActivity(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
                     PackageManager.MATCH_DEFAULT_ONLY);
             homePkg = r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+            front = null;
             burst = 0;
             tick();
         });

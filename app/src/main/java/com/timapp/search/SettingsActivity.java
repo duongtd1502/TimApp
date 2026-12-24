@@ -23,7 +23,7 @@ public final class SettingsActivity extends Activity {
     private Ui ui;
     private PreviewView preview;
     private Ui.Row overlay, usage, on, update, auto;
-    private TextView updateNote;
+    private TextView updateNote, buttonNote;
     private final Ota.Listener onOta = this::bindUpdate;
 
     @Override protected void onCreate(Bundle b) {
@@ -36,13 +36,13 @@ public final class SettingsActivity extends Activity {
         box.setPadding(ui.px(16), ui.px(20), ui.px(16), ui.px(32));
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(ui.bg);
-        scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(box);
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets i = in.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
+            v.setPadding(i.left, i.top, i.right, 0);
+            box.setPadding(ui.px(16), ui.px(20), ui.px(16), ui.px(32) + i.bottom);
             return WindowInsets.CONSUMED;
         });
         setContentView(scroll);
@@ -64,16 +64,16 @@ public final class SettingsActivity extends Activity {
         Ui.Row move = ui.row(R.drawable.ic_move, Ui.ORANGE, "Chỉnh vị trí").chevron().tap(v -> move());
         LinearLayout first = ui.group(box, "", on.view, slider(), move.view);
         first.addView(preview, 0);
-        ui.foot(box, "Kéo kính lúp tới cạnh dãy chấm trang, chạm một lần để lưu. Nhấn giữ nút ở màn hình chính cũng chỉnh được.");
+        buttonNote = ui.foot(box, "");
 
         overlay = ui.row(R.drawable.ic_layers, Ui.PURPLE, "Hiển thị nổi").chevron()
                 .tap(v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
         usage = ui.row(R.drawable.ic_eye, Ui.TEAL, "Dữ liệu sử dụng").chevron()
-                .tap(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
+                .tap(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, true));
         Ui.Row back = ui.row(R.drawable.ic_bolt, Ui.GREEN, "Cho phép chạy nền").chevron()
                 .tap(v -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
         ui.group(box, "Quyền", overlay.view, usage.view, back.view);
-        ui.foot(box, "Dữ liệu sử dụng chỉ dùng để ẩn nút khi bạn mở app khác, xử lý ngay trên máy và không gửi đi đâu.");
+        ui.foot(box, "Dữ liệu sử dụng cho biết khi nào bạn ở màn hình chính để hiện nút, xử lý ngay trên máy và không gửi đi đâu.");
 
         update = ui.row(R.drawable.ic_download, Ui.BLUE, "").tap(v -> updateTapped());
         auto = ui.row(R.drawable.ic_sync, Ui.GRAY, "Tự kiểm tra mỗi ngày").asToggle(v -> {
@@ -153,6 +153,10 @@ public final class SettingsActivity extends Activity {
         Prefs.of(this).edit().putBoolean("on", next).apply();
         OverlayService.sync(this);
         bind();
+        if (next && !HomeWatcher.allowed(this)) {
+            toast("Hãy bật Dữ liệu sử dụng cho Tìm App để nút chỉ hiện ở màn hình chính");
+            open(Settings.ACTION_USAGE_ACCESS_SETTINGS, true);
+        }
     }
 
     private void move() {
@@ -165,9 +169,14 @@ public final class SettingsActivity extends Activity {
     private void bind() {
         boolean draw = Settings.canDrawOverlays(this), shown = Prefs.on(this) && draw;
         on.on(shown);
-        preview.show(Prefs.size(this), shown);
+        boolean access = HomeWatcher.allowed(this), missing = shown && !access;
+        preview.show(Prefs.size(this), shown && access);
         granted(overlay, draw);
-        granted(usage, HomeWatcher.allowed(this));
+        granted(usage, access);
+        buttonNote.setText(missing
+                ? "Nút đang ẩn vì thiếu quyền. Hãy bật Dữ liệu sử dụng ở mục Quyền bên dưới."
+                : "Nút chỉ hiện ở màn hình chính. Khi chỉnh vị trí, kéo kính lúp tới cạnh dãy chấm trang rồi chạm một lần để lưu.");
+        buttonNote.setTextColor(missing ? ui.link : ui.sub);
         auto.on(Ota.auto(this));
     }
 
@@ -216,7 +225,9 @@ public final class SettingsActivity extends Activity {
         try {
             startActivity(i);
         } catch (ActivityNotFoundException e) {
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
+            // Vai may khong mo thang trang cua tung app: mo danh sach chung
+            if (own) open(action, false);
+            else startActivity(new Intent(Settings.ACTION_SETTINGS));
         }
     }
 

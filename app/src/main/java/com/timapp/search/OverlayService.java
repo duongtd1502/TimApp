@@ -1,5 +1,6 @@
 package com.timapp.search;
 
+import android.app.AppOpsManager;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -60,6 +61,15 @@ public final class OverlayService extends Service implements DotButton.Host {
         }
     };
 
+    /** He thong bao ngay khi quyen Du lieu su dung duoc bat hoac tat, khong phai hoi lien tuc. */
+    private final AppOpsManager.OnOpChangedListener access = (op, pkg) -> {
+        if (getPackageName().equals(pkg)) getMainExecutor().execute(this::resume);
+    };
+
+    private void resume() {
+        if (live == this && getSystemService(PowerManager.class).isInteractive() && !locked()) watcher.start();
+    }
+
     private boolean locked() { return getSystemService(KeyguardManager.class).isKeyguardLocked(); }
 
     @Override public void onCreate() {
@@ -94,6 +104,8 @@ public final class OverlayService extends Service implements DotButton.Host {
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screen, f);
+        getSystemService(AppOpsManager.class).startWatchingMode(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, getPackageName(), access);
         registered = true;
         live = this;
         AppRepo.get(this);   // Doc san danh sach app de mo man hinh tim la co ngay
@@ -105,7 +117,7 @@ public final class OverlayService extends Service implements DotButton.Host {
         place();
         wm.updateViewLayout(button, lp);
         if (i != null && EDIT.equals(i.getAction())) edit(true);
-        if (getSystemService(PowerManager.class).isInteractive() && !locked()) watcher.start();
+        resume();
         return START_STICKY;
     }
 
@@ -176,7 +188,10 @@ public final class OverlayService extends Service implements DotButton.Host {
 
     @Override public void onDestroy() {
         if (live == this) live = null;
-        if (registered) unregisterReceiver(screen);
+        if (registered) {
+            unregisterReceiver(screen);
+            getSystemService(AppOpsManager.class).stopWatchingMode(access);
+        }
         if (watcher != null) watcher.quit();
         if (button != null) wm.removeView(button);
         super.onDestroy();
