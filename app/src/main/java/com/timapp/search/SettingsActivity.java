@@ -3,6 +3,8 @@ package com.timapp.search;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -64,7 +66,7 @@ public final class SettingsActivity extends Activity {
         preview.setLayoutParams(new LinearLayout.LayoutParams(-1, ui.px(156)));
         on = ui.row(R.drawable.ic_search, Ui.BLUE, "Hiện nút tìm").asToggle(v -> toggle());
         Ui.Row move = ui.row(R.drawable.ic_move, Ui.ORANGE, "Chỉnh vị trí").chevron().tap(v -> move());
-        pages = ui.row(R.drawable.ic_sync, Ui.PURPLE, "Tự nhận số chấm").asToggle(v -> pages());
+        pages = ui.row(R.drawable.ic_sync, Ui.PURPLE, "Tự nhận màn hình chính").asToggle(v -> pages());
         fit = ui.row(R.drawable.ic_layers, Ui.GREEN, "Tự chỉnh cỡ nút").asToggle(v -> {
             boolean next = !Fit.auto(this);
             // Tat tu dong thi giu nguyen co dang thay, khong nhay ve co cu
@@ -102,7 +104,13 @@ public final class SettingsActivity extends Activity {
             bind();
             toast("Đã đưa về vị trí mặc định");
         });
-        ui.group(box, "Khác", demo.view, reset.view);
+        Ui.Row report = ui.row(R.drawable.ic_eye, Ui.TEAL, "Sao chép chẩn đoán").tap(v -> {
+            String s = PagesService.report();
+            if (s.isEmpty()) { toast("Chưa có gì. Hãy bật Tự nhận màn hình chính rồi mở thử một nhóm app"); return; }
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Tìm App", s));
+            toast("Đã sao chép. Nội dung chỉ có tên khung và vị trí, không có chữ trên màn hình");
+        });
+        ui.group(box, "Khác", demo.view, reset.view, report.view);
     }
 
     @Override protected void onResume() {
@@ -186,10 +194,10 @@ public final class SettingsActivity extends Activity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Cần quyền Trợ năng")
-                .setMessage("Android không cho app biết số chấm trang, nên phải đọc qua quyền Trợ năng. "
+                .setMessage("Android không cho app biết khi nào nhóm app đang mở và có bao nhiêu chấm trang, nên phải đọc qua quyền Trợ năng. "
                         + "Tìm App chỉ đọc màn hình chính, không đọc app khác.\n\n"
                         + "Nhiều app ngân hàng cảnh báo hoặc không chạy khi có app dùng quyền này. "
-                        + "Nếu gặp, hãy tắt mục này và chọn số chấm bằng tay.\n\n"
+                        + "Nếu gặp, hãy tắt mục này; nút vẫn dùng được nhưng không ẩn khi mở nhóm app.\n\n"
                         + "Hãy đặt đúng số chấm hiện tại trước khi bật.")
                 .setNegativeButton("Để sau", null)
                 .setPositiveButton("Mở cài đặt", (d, w) -> {
@@ -235,7 +243,7 @@ public final class SettingsActivity extends Activity {
         granted(usage, access);
         buttonNote.setText(missing
                 ? "Nút đang ẩn vì thiếu quyền. Hãy bật Dữ liệu sử dụng ở mục Quyền bên dưới."
-                : "Nút chỉ hiện ở màn hình chính. Khi chỉnh vị trí, kéo kính lúp tới cạnh dãy chấm trang rồi chạm một lần để lưu. Đặt đúng số chấm trước, sau này số chấm đổi thì nút tự dịch theo.");
+                : "Nút chỉ hiện ở màn hình chính. Khi chỉnh vị trí, kéo kính lúp tới cạnh dãy chấm trang rồi chạm một lần để lưu. \n\nBật Tự nhận màn hình chính để nút ẩn khi mở nhóm app và tự dịch theo số chấm.");
         buttonNote.setTextColor(missing ? ui.link : ui.sub);
         auto.on(Ota.auto(this));
     }

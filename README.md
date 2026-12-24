@@ -23,7 +23,8 @@ APK nằm ở `app/build/outputs/apk/release/app-release.apk`.
 
 ## Nút dịch theo số chấm trang (Dots.java)
 Android không có API cho biết số trang của màn hình chính. Mặc định người dùng chọn số chấm.
-Tùy chọn Tự nhận số chấm dùng quyền Trợ năng (PagesService.java), chỉ nghe app màn hình chính.
+Tùy chọn Tự nhận màn hình chính dùng quyền Trợ năng (PagesService.java), chỉ nghe app màn hình chính:
+đọc số trang và ẩn nút khi mở nhóm app.
 
 ## Phát hành OTA
 1. Tăng `versionCode` và `versionName` (dạng x.y.z) trong `app/build.gradle`, sửa `RELEASE_NOTES.md`.

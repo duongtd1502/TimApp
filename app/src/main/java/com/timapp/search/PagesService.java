@@ -5,20 +5,30 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Rect;
-import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import java.util.ArrayDeque;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
- * Tuy chon, mac dinh tat: doc so trang cua man hinh chinh de dich nut theo day cham.
- * Chi nhan su kien tu app man hinh chinh, khong doc app khac, khong luu noi dung.
+ * Tuy chon, mac dinh tat. Doc bo cuc man hinh chinh de biet so trang va biet khi nao nhom app dang mo.
+ * Chi nhan su kien tu app man hinh chinh nen khi dung app khac thi khong chay gi.
  */
 public final class PagesService extends AccessibilityService {
+    private static final int MAX_NODES = 250, LOG = 8;
     private static PagesService live;
-    private long lastLook;
+    /** Nhat ky chan doan: chi co ten khung va vi tri, khong co chu tren man hinh. */
+    private static final ArrayDeque<String> log = new ArrayDeque<>();
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable scan = this::scan;
+    private String home = "";
+    private boolean dockSeen;
 
     static boolean enabled(Context c) {
         ComponentName me = new ComponentName(c, PagesService.class);
@@ -31,45 +41,54 @@ public final class PagesService extends AccessibilityService {
 
     static void turnOff() { if (live != null) live.disableSelf(); }
 
+    /** Vua ve man hinh chinh hoac vua cham: xem lai bo cuc sau khi hoat anh chay. */
+    static void recheck() { if (live != null) live.soon(); }
+
+    static String report() { return String.join("\n\n", log); }
+
     @Override protected void onServiceConnected() {
         live = this;
-        String home = HomeWatcher.homePackage(this);
+        home = HomeWatcher.homePackage(this);
         AccessibilityServiceInfo i = getServiceInfo();
         // Khong ro app man hinh chinh thi chi nghe chinh minh, tuyet doi khong nghe moi app
         i.packageNames = new String[]{home.isEmpty() || home.equals("android") ? getPackageName() : home};
         setServiceInfo(i);
-        lastLook = 0;
+        soon();
     }
 
     @Override public void onDestroy() {
-        if (live == this) live = null;
+        main.removeCallbacksAndMessages(null);
+        if (live == this) {
+            live = null;
+            OverlayService.setCovered(false);
+        }
         super.onDestroy();
     }
 
     @Override public void onInterrupt() {}
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        int n = 0;
-        String how = "count";
-        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            AccessibilityNodeInfo from = e.getSource();
-            if (from == null || !workspace(from)) return;   // Bo qua thu muc, ngan ung dung
-            n = e.getItemCount();
-            if (n < 2 && e.getMaxScrollX() > 0) {
-                Rect r = new Rect();
-                from.getBoundsInScreen(r);
-                how = "width";
-                if (r.width() > 0) n = Math.round(e.getMaxScrollX() / (float) r.width()) + 1;
-            }
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) pages(e);
+        soon();
+    }
+
+    /** Gop cac su kien don dap thanh hai lan xem: mot lan som de an nhanh, mot lan sau khi hoat anh xong. */
+    private void soon() {
+        if (!main.hasCallbacks(scan)) main.postDelayed(scan, 90);
+        main.removeCallbacksAndMessages(this);
+        main.postDelayed(scan, this, 450);
+    }
+
+    private void pages(AccessibilityEvent e) {
+        AccessibilityNodeInfo from = e.getSource();
+        if (from == null || !id(from).equals("workspace")) return;   // Bo qua nhom app, ngan ung dung
+        if (e.getItemCount() > 1) {
+            Dots.detected(this, "count", e.getItemCount());
+        } else if (e.getMaxScrollX() > 0) {
+            Rect r = new Rect();
+            from.getBoundsInScreen(r);
+            if (r.width() > 0) Dots.detected(this, "width", Math.round(e.getMaxScrollX() / (float) r.width()) + 1);
         }
-        if (n < 1) {
-            long now = SystemClock.uptimeMillis();
-            if (lastLook != 0 && now - lastLook < 2000) return;
-            lastLook = now;
-            how = "tree";
-            n = look(getRootInActiveWindow());
-        }
-        if (n >= 1 && n <= 20) Dots.detected(this, how, n);
     }
 
     private static String id(AccessibilityNodeInfo n) {
@@ -77,27 +96,54 @@ public final class PagesService extends AccessibilityService {
         return s == null ? "" : s.substring(s.indexOf('/') + 1);
     }
 
-    private static boolean workspace(AccessibilityNodeInfo n) { return id(n).equals("workspace"); }
-
-    /** Tim cham trang trong cay giao dien, gioi han so nut de khong ton pin. */
-    private static int look(AccessibilityNodeInfo root) {
-        if (root == null) return 0;
+    /**
+     * Man hinh chinh dang bi che khi co mot trong ba dau hieu:
+     * khung nhom app chiem phan lon man hinh, co o nhap chu (ten nhom, o tim), hoac hang dock bien mat.
+     */
+    private void scan() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !home.contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) return;
+        Rect all = new Rect(), r = new Rect();
+        root.getBoundsInScreen(all);
+        if (all.isEmpty() || all.width() > all.height()) return;
+        boolean folder = false, edit = false;
+        int dock = 0, pages = 0;
+        Set<String> seenIds = new LinkedHashSet<>();
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
-        for (int seen = 0; seen < 150 && !queue.isEmpty(); seen++) {
+        for (int seen = 0; seen < MAX_NODES && !queue.isEmpty(); seen++) {
             AccessibilityNodeInfo n = queue.poll();
+            if (!n.isVisibleToUser()) continue;
             String id = id(n);
-            if (id.contains("indicator") || id.equals("workspace")) {
-                int c = Dots.total(n.getContentDescription());
-                if (c == 0) c = Dots.total(n.getText());
-                if (c == 0 && id.contains("indicator") && n.getChildCount() > 1) c = n.getChildCount();
-                if (c > 0) return c;
+            n.getBoundsInScreen(r);
+            if (!id.isEmpty() && seenIds.size() < 30) seenIds.add(id + r.toShortString());
+            if (id.toLowerCase(java.util.Locale.ROOT).contains("folder")
+                    && (long) r.width() * r.height() * 4 > (long) all.width() * all.height()) folder = true;
+            if ("android.widget.EditText".contentEquals(n.getClassName() == null ? "" : n.getClassName())) edit = true;
+            if ((n.isClickable() || n.isLongClickable()) && r.height() < all.height() * 0.15f
+                    && r.centerY() > all.top + all.height() * 0.87f) dock++;
+            if (pages == 0 && (id.contains("indicator") || id.equals("workspace"))) {
+                pages = Dots.total(n.getContentDescription());
+                if (pages == 0) pages = Dots.total(n.getText());
+                if (pages == 0 && id.contains("indicator") && n.getChildCount() > 1) pages = n.getChildCount();
             }
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo k = n.getChild(i);
                 if (k != null) queue.add(k);
             }
         }
-        return 0;
+        if (dock > 0 && !folder && !edit) dockSeen = true;
+        boolean covered = folder || edit || (dockSeen && dock == 0);
+        note("covered=" + covered + " folder=" + folder + " edit=" + edit + " dock=" + dock
+                + " pages=" + pages + " " + all.toShortString() + "\n" + String.join(" ", seenIds));
+        OverlayService.setCovered(covered);
+        // Nhom app cung co cham trang rieng, khong duoc tinh vao so trang
+        if (!covered && pages >= 1 && pages <= 20) Dots.detected(this, "tree", pages);
+    }
+
+    private static void note(String s) {
+        if (s.equals(log.peekLast())) return;
+        log.add(s);
+        if (log.size() > LOG) log.poll();
     }
 }

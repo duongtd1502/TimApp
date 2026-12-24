@@ -28,6 +28,15 @@ final class Fit {
     }
 
     /**
+     * Day cham nam o dau theo chieu cao, noi suy tu so do tren hai may that:
+     * Win RT (dai/rong 2.2017) o 0.8434, Win RT 2 (2.1547) o 0.8493.
+     */
+    static float y(float aspect) {
+        float a = Math.max(2.10f, Math.min(2.25f, aspect));
+        return 0.8434f - 0.1255f * (a - 2.2017f);
+    }
+
+    /**
      * Day cham nam giua va cach nhau co dinh theo dp, nen giu nguyen khoang cach (dp) tu giua man hinh.
      * Nut dat xa giua (canh trai, phai) thi giu theo ti le.
      */

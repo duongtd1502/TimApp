@@ -33,6 +33,7 @@ public final class OverlayService extends Service implements DotButton.Host {
     private DotButton button;
     private HomeWatcher watcher;
     private boolean home, editing, opening, registered;
+    private static boolean covered;
 
     static void sync(Context c) {
         Intent i = new Intent(c, OverlayService.class);
@@ -43,6 +44,13 @@ public final class OverlayService extends Service implements DotButton.Host {
     static void startEdit(Context c) {
         if (Prefs.on(c) && Settings.canDrawOverlays(c))
             c.startForegroundService(new Intent(c, OverlayService.class).setAction(EDIT));
+    }
+
+    /** Nhom app, ngan ung dung... dang che man hinh chinh. */
+    static void setCovered(boolean value) {
+        if (covered == value) return;
+        covered = value;
+        if (live != null) live.show();
     }
 
     /** So cham vua doi: dat lai nut. */
@@ -104,6 +112,7 @@ public final class OverlayService extends Service implements DotButton.Host {
 
         watcher = new HomeWatcher(this, h -> {
             home = h;
+            if (h) PagesService.recheck();
             if (!h) opening = false;
             show();
         });
@@ -152,11 +161,11 @@ public final class OverlayService extends Service implements DotButton.Host {
         button.setIconSize(size);
         lp.width = lp.height = Math.round(Math.max(44, size + 24) * dp);   // Vung cham luon du lon
         lp.x = Math.round(Dots.x(this, r.width() / dp) * r.width() - lp.width / 2f);
-        lp.y = Math.round(Prefs.y(this) * r.height() - lp.height / 2f);
+        lp.y = Math.round(Prefs.y(this, r.height() / (float) r.width()) * r.height() - lp.height / 2f);
     }
 
     private void show() {
-        int v = editing || (home && !opening) ? View.VISIBLE : View.GONE;
+        int v = editing || (home && !opening && !covered) ? View.VISIBLE : View.GONE;
         if (button.getVisibility() != v) button.setVisibility(v);
     }
 
@@ -167,7 +176,10 @@ public final class OverlayService extends Service implements DotButton.Host {
         watcher.poke();
     }
 
-    @Override public void outside() { watcher.poke(); }
+    @Override public void outside() {
+        watcher.poke();
+        PagesService.recheck();
+    }
 
     @Override public void edit(boolean on) {
         editing = on;

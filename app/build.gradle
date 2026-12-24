@@ -7,8 +7,8 @@ android {
         applicationId 'com.timapp.search'
         minSdk 30
         targetSdk 34
-        versionCode 5
-        versionName '0.3.1'
+        versionCode 6
+        versionName '0.3.2'
     }
     // Khoa ky dung thu, de ban moi cai de len ban cu. Doi khoa rieng truoc khi phat hanh.
     signingConfigs {

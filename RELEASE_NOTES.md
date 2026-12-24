@@ -1,2 +1,2 @@
-- Cỡ nút tự chỉnh theo kích thước màn hình. Kéo thanh Cỡ nút để tự chọn.
-- Nút giữ đúng khoảng cách với dãy chấm khi gập mở máy, xoay máy hoặc đổi cỡ hiển thị.
+- Nút thẳng hàng với dãy chấm trên cả Win RT và Win RT 2.
+- Ẩn nút khi mở nhóm app, ngăn ứng dụng hoặc chỉnh sửa màn hình chính (cần bật Tự nhận màn hình chính).
