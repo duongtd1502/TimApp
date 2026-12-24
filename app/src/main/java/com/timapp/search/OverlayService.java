@@ -45,6 +45,13 @@ public final class OverlayService extends Service implements DotButton.Host {
             c.startForegroundService(new Intent(c, OverlayService.class).setAction(EDIT));
     }
 
+    /** So cham vua doi: dat lai nut. */
+    static void replace() {
+        if (live == null || live.editing) return;
+        live.place();
+        live.wm.updateViewLayout(live.button, live.lp);
+    }
+
     /** Man hinh tim vua dong: hien lai nut ngay, khong cho vong kiem tra ke tiep. */
     static void searchClosed() {
         if (live == null) return;
@@ -141,7 +148,7 @@ public final class OverlayService extends Service implements DotButton.Host {
 
     private void place() {
         Rect r = screenRect();
-        lp.x = Math.round(Prefs.x(this) * r.width() - lp.width / 2f);
+        lp.x = Math.round(Dots.x(this) * r.width() - lp.width / 2f);
         lp.y = Math.round(Prefs.y(this) * r.height() - lp.height / 2f);
     }
 
@@ -167,6 +174,7 @@ public final class OverlayService extends Service implements DotButton.Host {
             Prefs.of(this).edit()
                     .putFloat("x", (lp.x + lp.width / 2f) / r.width())
                     .putFloat("y", (lp.y + lp.height / 2f) / r.height())
+                    .putInt("cal", Dots.count(this))
                     .apply();
         }
         show();

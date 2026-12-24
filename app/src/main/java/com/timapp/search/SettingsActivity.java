@@ -1,6 +1,7 @@
 package com.timapp.search;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -22,8 +23,8 @@ import android.widget.Toast;
 public final class SettingsActivity extends Activity {
     private Ui ui;
     private PreviewView preview;
-    private Ui.Row overlay, usage, on, update, auto;
-    private TextView updateNote, buttonNote;
+    private Ui.Row overlay, usage, on, update, auto, pages;
+    private TextView updateNote, buttonNote, dotCount;
     private final Ota.Listener onOta = this::bindUpdate;
 
     @Override protected void onCreate(Bundle b) {
@@ -62,7 +63,8 @@ public final class SettingsActivity extends Activity {
         preview.setLayoutParams(new LinearLayout.LayoutParams(-1, ui.px(156)));
         on = ui.row(R.drawable.ic_search, Ui.BLUE, "Hiện nút tìm").asToggle(v -> toggle());
         Ui.Row move = ui.row(R.drawable.ic_move, Ui.ORANGE, "Chỉnh vị trí").chevron().tap(v -> move());
-        LinearLayout first = ui.group(box, "", on.view, slider(), move.view);
+        pages = ui.row(R.drawable.ic_sync, Ui.PURPLE, "Tự nhận số chấm").asToggle(v -> pages());
+        LinearLayout first = ui.group(box, "", on.view, slider(), move.view, stepper(), pages.view);
         first.addView(preview, 0);
         buttonNote = ui.foot(box, "");
 
@@ -87,8 +89,9 @@ public final class SettingsActivity extends Activity {
         Ui.Row demo = ui.row(R.drawable.ic_grid, Ui.ORANGE, "Mở thử màn hình tìm").chevron()
                 .tap(v -> startActivity(new Intent(this, SearchActivity.class)));
         Ui.Row reset = ui.row(R.drawable.ic_sync, Ui.GRAY, "Đưa nút về vị trí mặc định").tap(v -> {
-            Prefs.of(this).edit().remove("x").remove("y").apply();
+            Prefs.of(this).edit().remove("x").remove("y").remove("cal").apply();
             OverlayService.sync(this);
+            bind();
             toast("Đã đưa về vị trí mặc định");
         });
         ui.group(box, "Khác", demo.view, reset.view);
@@ -131,7 +134,7 @@ public final class SettingsActivity extends Activity {
         bar.setThumb(knob);
         bar.setSplitTrack(false);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { preview.show(v + 12, true); }
+            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { preview.show(v + 12, true, Dots.count(SettingsActivity.this)); }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {
                 Prefs.of(SettingsActivity.this).edit().putInt("size", s.getProgress() + 12).apply();
@@ -141,6 +144,50 @@ public final class SettingsActivity extends Activity {
         });
         row.addView(bar, new LinearLayout.LayoutParams(0, ui.px(48), 1));
         return row;
+    }
+
+    private View stepper() {
+        Ui.Row r = ui.row(R.drawable.ic_grid, Ui.TEAL, "Số chấm trang");
+        r.view.removeView(r.value);
+        r.view.addView(step("−", "Bớt một chấm", -1));
+        dotCount = ui.label(18, ui.text);
+        dotCount.setGravity(Gravity.CENTER);
+        r.view.addView(dotCount, new LinearLayout.LayoutParams(ui.px(34), -2));
+        r.view.addView(step("+", "Thêm một chấm", 1));
+        return r.view;
+    }
+
+    private View step(String sign, String about, int by) {
+        TextView t = ui.label(22, ui.text);
+        t.setText(sign);
+        t.setGravity(Gravity.CENTER);
+        t.setContentDescription(about);
+        t.setBackground(ui.round(12, ui.dark ? 0xFF38383C : 0xFFE9E9EE));
+        t.setOnClickListener(v -> { Dots.set(this, Dots.count(this) + by); bind(); });
+        t.setLayoutParams(new LinearLayout.LayoutParams(ui.px(46), ui.px(40)));
+        return t;
+    }
+
+    private void pages() {
+        if (PagesService.enabled(this)) {
+            PagesService.turnOff();
+            Prefs.of(this).edit().remove("base").apply();
+            pages.on(false);
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Cần quyền Trợ năng")
+                .setMessage("Android không cho app biết số chấm trang, nên phải đọc qua quyền Trợ năng. "
+                        + "Tìm App chỉ đọc màn hình chính, không đọc app khác.\n\n"
+                        + "Nhiều app ngân hàng cảnh báo hoặc không chạy khi có app dùng quyền này. "
+                        + "Nếu gặp, hãy tắt mục này và chọn số chấm bằng tay.\n\n"
+                        + "Hãy đặt đúng số chấm hiện tại trước khi bật.")
+                .setNegativeButton("Để sau", null)
+                .setPositiveButton("Mở cài đặt", (d, w) -> {
+                    Prefs.of(this).edit().remove("base").apply();
+                    open(Settings.ACTION_ACCESSIBILITY_SETTINGS, false);
+                })
+                .show();
     }
 
     private void toggle() {
@@ -170,12 +217,14 @@ public final class SettingsActivity extends Activity {
         boolean draw = Settings.canDrawOverlays(this), shown = Prefs.on(this) && draw;
         on.on(shown);
         boolean access = HomeWatcher.allowed(this), missing = shown && !access;
-        preview.show(Prefs.size(this), shown && access);
+        preview.show(Prefs.size(this), shown && access, Dots.count(this));
+        dotCount.setText(String.valueOf(Dots.count(this)));
+        pages.on(PagesService.enabled(this));
         granted(overlay, draw);
         granted(usage, access);
         buttonNote.setText(missing
                 ? "Nút đang ẩn vì thiếu quyền. Hãy bật Dữ liệu sử dụng ở mục Quyền bên dưới."
-                : "Nút chỉ hiện ở màn hình chính. Khi chỉnh vị trí, kéo kính lúp tới cạnh dãy chấm trang rồi chạm một lần để lưu.");
+                : "Nút chỉ hiện ở màn hình chính. Khi chỉnh vị trí, kéo kính lúp tới cạnh dãy chấm trang rồi chạm một lần để lưu. Đặt đúng số chấm trước, sau này số chấm đổi thì nút tự dịch theo.");
         buttonNote.setTextColor(missing ? ui.link : ui.sub);
         auto.on(Ota.auto(this));
     }

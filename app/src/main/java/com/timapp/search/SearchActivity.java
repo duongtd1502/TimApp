@@ -40,7 +40,6 @@ import java.util.List;
 
 public final class SearchActivity extends Activity {
     private static final int HEADER = 0, APP = 1, ACTION = 2;
-    private static final int GOLD = 0xFFF6C684;
 
     private float dp;
     private LinearLayout root;
@@ -78,10 +77,10 @@ public final class SearchActivity extends Activity {
         if (ok) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
             WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.setBlurBehindRadius(px(24));
+            lp.setBlurBehindRadius(px(28));
             getWindow().setAttributes(lp);
         }
-        root.setBackgroundColor(ok ? 0xA8141312 : 0xF0141312);
+        root.setBackgroundColor(ok ? 0x8C80868A : 0xF06C7276);
     }
 
     private void build() {
@@ -102,9 +101,10 @@ public final class SearchActivity extends Activity {
         input.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
         input.setCompoundDrawablePadding(px(12));
         input.setHint("Tìm ứng dụng");
-        input.setHintTextColor(0xFFDEDEDE);
+        input.setHintTextColor(0xFFF4F4F4);
         input.setTextColor(Color.WHITE);
         input.setTextSize(18);
+        input.setShadowLayer(px(2), 0, 0, 0x59000000);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -286,7 +286,7 @@ public final class SearchActivity extends Activity {
             if (type != APP) {
                 TextView t = (TextView) v;
                 if (t == null) {
-                    t = text(type == HEADER ? 15 : 16, type == HEADER ? GOLD : Color.WHITE);
+                    t = text(type == HEADER ? 15 : 16, Color.WHITE);
                     t.setPadding(px(8), type == HEADER ? px(10) : 0, px(8), px(4));
                     if (type == HEADER) t.setTypeface(Typeface.DEFAULT_BOLD);
                     else { t.setMinHeight(px(56)); t.setGravity(Gravity.CENTER_VERTICAL); }
@@ -308,10 +308,10 @@ public final class SearchActivity extends Activity {
                 h.name.setEllipsize(TextUtils.TruncateAt.END);
                 h.name.setPadding(px(16), 0, px(8), 0);
                 row.addView(h.name, new LinearLayout.LayoutParams(0, -2, 1));
-                h.enter = text(13, GOLD);
+                h.enter = text(13, Color.WHITE);
                 h.enter.setText("Enter để mở");
                 row.addView(h.enter);
-                h.mark = round(16, 0x24FFFFFF);
+                h.mark = round(16, 0x33FFFFFF);
                 row.setTag(h);
                 v = row;
             } else {
@@ -329,6 +329,7 @@ public final class SearchActivity extends Activity {
             TextView t = new TextView(SearchActivity.this);
             t.setTextSize(sp);
             t.setTextColor(color);
+            t.setShadowLayer(px(2), 0, 0, 0x59000000);
             return t;
         }
     }

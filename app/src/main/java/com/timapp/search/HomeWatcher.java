@@ -55,15 +55,19 @@ final class HomeWatcher {
                 == AppOpsManager.MODE_ALLOWED;
     }
 
+    static String homePackage(Context c) {
+        ResolveInfo r = c.getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                PackageManager.MATCH_DEFAULT_ONLY);
+        return r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+    }
+
     void start() {
         bg.post(() -> {
             bg.removeCallbacks(tick);
             running = allowed(ctx);
             if (!running) { report(false); return; }   // Chua cap quyen: khong biet dang o dau nen an nut
-            ResolveInfo r = ctx.getPackageManager().resolveActivity(
-                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                    PackageManager.MATCH_DEFAULT_ONLY);
-            homePkg = r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+            homePkg = homePackage(ctx);
             front = null;
             burst = 0;
             tick();

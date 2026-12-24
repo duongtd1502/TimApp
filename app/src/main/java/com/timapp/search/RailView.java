@@ -27,6 +27,7 @@ final class RailView extends View {
         paint.setColor(0xFFFFFFFF);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setShadowLayer(2 * dp, 0, 0, 0x59000000);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 

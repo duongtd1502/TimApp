@@ -1,3 +1,2 @@
-- Nút tìm chỉ hiện ở màn hình chính. Thiếu quyền Dữ liệu sử dụng thì nút ẩn, không còn hiện đè lên app khác.
-- Bật quyền xong là nút chạy ngay, không cần mở lại app.
-- Sửa tiêu đề đè lên đồng hồ khi cuộn trang cài đặt.
+- Nền màn hình tìm sáng hơn, chữ trắng dễ đọc.
+- Nút tự dịch theo số chấm trang: chọn số chấm trong Cài đặt, hoặc bật Tự nhận số chấm.

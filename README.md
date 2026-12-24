@@ -21,6 +21,10 @@ APK nằm ở `app/build/outputs/apk/release/app-release.apk`.
 - Trong app khác: kiểm tra mỗi 1 giây trên luồng nền (hằng số AWAY).
 - Không wakelock, không alarm.
 
+## Nút dịch theo số chấm trang (Dots.java)
+Android không có API cho biết số trang của màn hình chính. Mặc định người dùng chọn số chấm.
+Tùy chọn Tự nhận số chấm dùng quyền Trợ năng (PagesService.java), chỉ nghe app màn hình chính.
+
 ## Phát hành OTA
 1. Tăng `versionCode` và `versionName` (dạng x.y.z) trong `app/build.gradle`, sửa `RELEASE_NOTES.md`.
 2. Đẩy lên `main`. GitHub tự build và tạo Release gồm `TimApp.apk`, `update.json`.

@@ -9,7 +9,7 @@ import android.view.View;
 final class PreviewView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
-    private int size;
+    private int size, dots = 4;
     private boolean on;
 
     PreviewView(Context c) {
@@ -21,7 +21,8 @@ final class PreviewView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    void show(int sizeDp, boolean enabled) {
+    void show(int sizeDp, boolean enabled, int count) {
+        dots = count;
         size = sizeDp;
         on = enabled;
         invalidate();
@@ -47,12 +48,13 @@ final class PreviewView extends View {
         }
 
         float y = dockTop - 26 * dp;
-        for (int i = 0; i < 4; i++) {
-            p.setColor(i == 1 ? 0xFFFFFFFF : 0x80FFFFFF);
-            c.drawCircle(mid + (i - 1.5f) * 15 * dp, y, (i == 1 ? 4 : 3.4f) * dp, p);
+        for (int i = 0; i < dots; i++) {
+            boolean here = i == Math.min(1, dots - 1);
+            p.setColor(here ? 0xFFFFFFFF : 0x80FFFFFF);
+            c.drawCircle(mid + (i - (dots - 1) / 2f) * 15 * dp, y, (here ? 4 : 3.4f) * dp, p);
         }
         if (!on) return;
-        float u = size * dp / 24, x = mid + 46 * dp;
+        float u = size * dp / 24, x = mid + ((dots - 1) * 7.5f + 23.5f) * dp;
         line.setStrokeWidth(size * dp * 0.1f);
         c.drawCircle(x - u, y - u, 7 * u, line);
         c.drawLine(x + 4 * u, y + 4 * u, x + 9 * u, y + 9 * u, line);
