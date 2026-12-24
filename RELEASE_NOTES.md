@@ -1,0 +1,2 @@
+- Tự kiểm tra và cài bản mới ngay trong app.
+- Giao diện cài đặt mới, có hình xem trước cỡ nút.

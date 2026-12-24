@@ -3,112 +3,210 @@ package com.timapp.search;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
-import android.widget.Button;
+import android.view.WindowInsetsController;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public final class SettingsActivity extends Activity {
-    private LinearLayout box;
-    private Switch on;
-    private Button overlay, usage;
-    private boolean binding;
+    private Ui ui;
+    private PreviewView preview;
+    private Ui.Row overlay, usage, on, update, auto;
+    private TextView updateNote;
+    private final Ota.Listener onOta = this::bindUpdate;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        int p = px(20);
-        box = new LinearLayout(this);
+        ui = new Ui(this);
+        getWindow().setDecorFitsSystemWindows(false);
+
+        LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(p, p, p, p);
+        box.setPadding(ui.px(16), ui.px(20), ui.px(16), ui.px(32));
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(box);
+        scroll.setBackgroundColor(ui.bg);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(box);
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
-            android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars());
+            android.graphics.Insets i = in.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             v.setPadding(i.left, i.top, i.right, i.bottom);
-            return in;
+            return WindowInsets.CONSUMED;
         });
         setContentView(scroll);
+        int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(ui.dark ? 0 : light, light);
 
-        head("Cấp quyền");
-        overlay = button("", v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
-        note("Để đặt kính lúp cạnh dãy chấm trang.");
-        usage = button("", v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
-        note("Để nút tự ẩn khi bạn mở app khác. Không cấp thì nút luôn hiện. App không có quyền mạng nên không gửi dữ liệu đi đâu.");
+        TextView title = ui.label(34, ui.text);
+        title.setText("Tìm App");
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setAccessibilityHeading(true);
+        title.setPadding(ui.px(4), 0, 0, ui.px(14));
+        box.addView(title);
 
-        head("Nút tìm");
-        on = new Switch(this);
-        on.setText("Bật nút trên màn hình chính");
-        on.setTextSize(16);
-        on.setMinHeight(px(52));
-        on.setOnCheckedChangeListener((v, c) -> {
-            if (binding) return;
-            if (c && !Settings.canDrawOverlays(this)) {
-                bind();
-                Toast.makeText(this, "Hãy cấp quyền hiển thị trên ứng dụng khác trước", Toast.LENGTH_LONG).show();
-                return;
-            }
-            Prefs.of(this).edit().putBoolean("on", c).apply();
-            OverlayService.sync(this);
+        // Hinh xem truoc va cac tuy chinh nut
+        preview = new PreviewView(this);
+        preview.setLayoutParams(new LinearLayout.LayoutParams(-1, ui.px(156)));
+        on = ui.row(R.drawable.ic_search, Ui.BLUE, "Hiện nút tìm").asToggle(v -> toggle());
+        Ui.Row move = ui.row(R.drawable.ic_move, Ui.ORANGE, "Chỉnh vị trí").chevron().tap(v -> move());
+        LinearLayout first = ui.group(box, "", on.view, slider(), move.view);
+        first.addView(preview, 0);
+        ui.foot(box, "Kéo kính lúp tới cạnh dãy chấm trang, chạm một lần để lưu. Nhấn giữ nút ở màn hình chính cũng chỉnh được.");
+
+        overlay = ui.row(R.drawable.ic_layers, Ui.PURPLE, "Hiển thị trên ứng dụng khác").chevron()
+                .tap(v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
+        usage = ui.row(R.drawable.ic_eye, Ui.TEAL, "Truy cập dữ liệu sử dụng").chevron()
+                .tap(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
+        Ui.Row back = ui.row(R.drawable.ic_bolt, Ui.GREEN, "Cho phép chạy nền").chevron()
+                .tap(v -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
+        ui.group(box, "Quyền", overlay.view, usage.view, back.view);
+        ui.foot(box, "Dữ liệu sử dụng chỉ dùng để ẩn nút khi bạn mở app khác, xử lý ngay trên máy và không gửi đi đâu.");
+
+        update = ui.row(R.drawable.ic_download, Ui.BLUE, "").tap(v -> updateTapped());
+        auto = ui.row(R.drawable.ic_sync, Ui.GRAY, "Tự kiểm tra mỗi ngày").asToggle(v -> {
+            boolean next = !Ota.auto(this);
+            Prefs.of(this).edit().putBoolean("otaAuto", next).apply();
+            auto.on(next);
         });
-        box.addView(on);
+        ui.group(box, "Cập nhật", update.view, auto.view);
+        updateNote = ui.foot(box, "");
 
-        TextView label = note("");
-        SeekBar size = new SeekBar(this);
-        size.setMax(16);
-        size.setProgress(Prefs.size(this) - 12);
-        label.setText("Cỡ kính lúp: " + Prefs.size(this));
-        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { label.setText("Cỡ kính lúp: " + (v + 12)); }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {
-                Prefs.of(SettingsActivity.this).edit().putInt("size", s.getProgress() + 12).apply();
-                OverlayService.sync(SettingsActivity.this);
-            }
-        });
-        box.addView(size);
-
-        button("Chỉnh vị trí", v -> {
-            if (!Prefs.on(this)) {
-                Toast.makeText(this, "Hãy bật nút trước", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            OverlayService.startEdit(this);
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        });
-        note("Kéo kính lúp tới cạnh dãy chấm, chạm một lần để lưu. Nhấn giữ nút ở màn hình chính cũng chỉnh được.");
-        button("Đưa về vị trí mặc định", v -> {
+        Ui.Row demo = ui.row(R.drawable.ic_grid, Ui.ORANGE, "Mở thử màn hình tìm").chevron()
+                .tap(v -> startActivity(new Intent(this, SearchActivity.class)));
+        Ui.Row reset = ui.row(R.drawable.ic_sync, Ui.GRAY, "Đưa nút về vị trí mặc định").tap(v -> {
             Prefs.of(this).edit().remove("x").remove("y").apply();
             OverlayService.sync(this);
+            toast("Đã đưa về vị trí mặc định");
         });
-
-        head("Khác");
-        button("Mở thử màn hình tìm", v -> startActivity(new Intent(this, SearchActivity.class)));
-        button("Cho phép chạy nền", v -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
-        note("Nếu nút tự biến mất sau một thời gian, vào mục Pin và cho phép app tự khởi động, chạy nền.");
+        ui.group(box, "Khác", demo.view, reset.view);
     }
 
     @Override protected void onResume() {
         super.onResume();
         bind();
         if (Prefs.on(this)) OverlayService.sync(this);
+        Ota.listen(onOta);
+        Ota.maybeCheck(this);
+        bindUpdate();
+    }
+
+    @Override protected void onPause() {
+        Ota.unlisten(onOta);
+        super.onPause();
+    }
+
+    private View slider() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(ui.px(54));
+        row.setPadding(ui.px(60), 0, ui.px(16), 0);
+        TextView label = ui.label(17, ui.text);
+        label.setText("Cỡ nút");
+        row.addView(label);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(16);
+        bar.setProgress(Prefs.size(this) - 12);
+        bar.setContentDescription("Cỡ nút tìm");
+        bar.setProgressTintList(ColorStateList.valueOf(Ui.BLUE));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(ui.line));
+        GradientDrawable knob = new GradientDrawable();
+        knob.setShape(GradientDrawable.OVAL);
+        knob.setColor(0xFFFFFFFF);
+        knob.setStroke(Math.max(1, ui.px(0.5f)), 0x33000000);
+        knob.setSize(ui.px(26), ui.px(26));
+        bar.setThumb(knob);
+        bar.setSplitTrack(false);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { preview.show(v + 12, true); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                Prefs.of(SettingsActivity.this).edit().putInt("size", s.getProgress() + 12).apply();
+                OverlayService.sync(SettingsActivity.this);
+                bind();
+            }
+        });
+        row.addView(bar, new LinearLayout.LayoutParams(0, ui.px(48), 1));
+        return row;
+    }
+
+    private void toggle() {
+        boolean next = !(Prefs.on(this) && Settings.canDrawOverlays(this));
+        if (next && !Settings.canDrawOverlays(this)) {
+            toast("Hãy cấp quyền hiển thị trên ứng dụng khác trước");
+            open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
+            return;
+        }
+        Prefs.of(this).edit().putBoolean("on", next).apply();
+        OverlayService.sync(this);
+        bind();
+    }
+
+    private void move() {
+        if (!Prefs.on(this) || !Settings.canDrawOverlays(this)) { toast("Hãy bật nút trước"); return; }
+        OverlayService.startEdit(this);
+        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void bind() {
-        binding = true;
-        overlay.setText((Settings.canDrawOverlays(this) ? "✓ " : "") + "Hiển thị trên ứng dụng khác");
-        usage.setText((HomeWatcher.allowed(this) ? "✓ " : "") + "Truy cập dữ liệu sử dụng");
-        on.setChecked(Prefs.on(this) && Settings.canDrawOverlays(this));
-        binding = false;
+        boolean draw = Settings.canDrawOverlays(this), shown = Prefs.on(this) && draw;
+        on.on(shown);
+        preview.show(Prefs.size(this), shown);
+        granted(overlay, draw);
+        granted(usage, HomeWatcher.allowed(this));
+        auto.on(Ota.auto(this));
+    }
+
+    private void granted(Ui.Row r, boolean yes) {
+        r.value.setText(yes ? "Đã bật" : "Cần bật");
+        r.value.setTextColor(yes ? ui.sub : ui.link);
+    }
+
+    private void updateTapped() {
+        if (Ota.busy()) return;
+        if (Ota.state != Ota.State.AVAILABLE) { Ota.check(this, true); return; }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            toast("Hãy cho phép Tìm App cài ứng dụng, rồi quay lại bấm Cập nhật");
+            open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true);
+            return;
+        }
+        Ota.install(this);
+    }
+
+    private void bindUpdate() {
+        String mine = "Phiên bản đang dùng: " + Ota.installed(this, 0).versionName + ".";
+        String name = "Kiểm tra cập nhật", side = "", note = mine + " Chỉ kết nối GitHub để xem và tải bản mới.";
+        switch (Ota.state) {
+            case CHECKING: name = "Đang kiểm tra…"; break;
+            case LATEST: side = "Mới nhất"; break;
+            case AVAILABLE:
+                name = "Cập nhật lên " + Ota.name();
+                side = "Cài đặt";
+                note = mine + (Ota.notes().isEmpty() ? "" : "\n\nCó gì mới:\n" + Ota.notes());
+                break;
+            case DOWNLOADING: name = "Đang tải bản mới…"; side = Ota.percent + "%"; break;
+            case INSTALLING: name = "Đang cài đặt…"; break;
+            case ERROR: side = "Thử lại"; note = Ota.error + ". " + mine; break;
+            default: break;
+        }
+        update.title.setText(name);
+        update.value.setText(side);
+        boolean act = Ota.state == Ota.State.AVAILABLE || Ota.state == Ota.State.ERROR;
+        update.value.setTextColor(act ? ui.link : ui.sub);
+        updateNote.setText(note);
     }
 
     private void open(String action, boolean own) {
@@ -121,29 +219,5 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    private int px(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private void head(String s) {
-        TextView t = note(s);
-        t.setTextSize(20);
-        t.setPadding(0, px(20), 0, px(8));
-    }
-
-    private TextView note(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(14);
-        t.setPadding(px(4), 0, px(4), px(10));
-        box.addView(t);
-        return t;
-    }
-
-    private Button button(String s, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        box.addView(b);
-        return b;
-    }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 }

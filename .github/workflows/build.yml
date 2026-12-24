@@ -1,8 +1,13 @@
 name: Build APK
 on: { push: {}, workflow_dispatch: {} }
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -10,5 +15,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: gradle :app:assembleRelease --no-daemon
+      - name: Kiem tra APK va tao update.json
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/TimApp.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --print-certs dist/TimApp.apk
+          "$TOOLS/aapt" dump badging dist/TimApp.apk > /tmp/info.txt
+          head -1 /tmp/info.txt
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          name, code, ver = re.search(r"name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", open('/tmp/info.txt').read()).groups()
+          assert re.fullmatch(r'\d+\.\d+\.\d+', ver), ver
+          data = dict(packageName=name, versionCode=int(code), versionName=ver,
+                      sha256=hashlib.sha256(open('dist/TimApp.apk','rb').read()).hexdigest(),
+                      notes=open('RELEASE_NOTES.md', encoding='utf-8').read().strip())
+          json.dump(data, open('dist/update.json','w',encoding='utf-8'), ensure_ascii=False, indent=2)
+          open(os.environ['GITHUB_ENV'],'a').write(f'VERSION={ver}\n')
+          PY
       - uses: actions/upload-artifact@v4
-        with: { name: TimApp, path: app/build/outputs/apk/release/app-release.apk }
+        with: { name: TimApp, path: dist/ }
+      # Chi nhanh main va so phien ban moi thi moi phat hanh OTA
+      - name: Phat hanh OTA
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION da phat hanh, bo qua"
+          else
+            gh release create "v$VERSION" dist/TimApp.apk dist/update.json --target "$GITHUB_SHA" \
+              --title "Tìm App $VERSION" --notes-file RELEASE_NOTES.md --latest
+          fi

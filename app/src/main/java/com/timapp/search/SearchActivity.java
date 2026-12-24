@@ -53,7 +53,7 @@ public final class SearchActivity extends Activity {
     private final List<Integer> jumps = new ArrayList<>();
     private AppItem best;
     private String query = "";
-    private boolean closing;
+    private boolean closing, hasUpdate;
     private final Rows adapter = new Rows();
     private final AppRepo.Listener onApps = a -> { apps = a; refresh(false); };
 
@@ -141,7 +141,10 @@ public final class SearchActivity extends Activity {
         list.setOnItemClickListener((p, v, i, id) -> {
             Object r = rows.get(i);
             if (r instanceof AppItem) launch((AppItem) r);
-            else if (adapter.getItemViewType(i) == ACTION) elsewhere(i == rows.size() - 1);
+            else if (hasUpdate && i == 0) {
+                startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                finish();
+            } else if (adapter.getItemViewType(i) == ACTION) elsewhere(i == rows.size() - 1);
         });
         list.setOnItemLongClickListener((p, v, i, id) -> {
             Object r = rows.get(i);
@@ -176,6 +179,9 @@ public final class SearchActivity extends Activity {
         String q = VnText.fold(query);
         StringBuilder letters = new StringBuilder();
         if (query.isEmpty()) {
+            String newer = Ota.known(this);
+            hasUpdate = newer != null;
+            if (hasUpdate) rows.add("Có bản mới " + newer + ". Chạm để cập nhật");
             char last = 0;
             for (AppItem a : apps) {
                 if (a.section != last) {
@@ -187,6 +193,7 @@ public final class SearchActivity extends Activity {
                 rows.add(a);
             }
         } else {
+            hasUpdate = false;
             List<List<AppItem>> found = new ArrayList<>();
             for (int i = 0; i < 4; i++) found.add(new ArrayList<>());
             for (AppItem a : apps) {
@@ -249,6 +256,7 @@ public final class SearchActivity extends Activity {
     @Override protected void onStop() {
         super.onStop();
         OverlayService.searchClosed();
+        Ota.maybeCheck(this);
         if (!isFinishing()) finish();
     }
 
@@ -268,6 +276,7 @@ public final class SearchActivity extends Activity {
         @Override public int getItemViewType(int i) {
             Object r = rows.get(i);
             if (r instanceof AppItem) return APP;
+            if (hasUpdate && i == 0) return ACTION;
             return !query.isEmpty() && i >= rows.size() - 2 ? ACTION : HEADER;
         }
 

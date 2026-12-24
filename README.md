@@ -19,6 +19,13 @@ APK nằm ở `app/build/outputs/apk/release/app-release.apk`.
 - Tắt màn hình: ngừng kiểm tra.
 - Ở màn hình chính: chỉ kiểm tra sau khi chạm, thêm một lần dự phòng mỗi 5 giây.
 - Trong app khác: kiểm tra mỗi 1 giây trên luồng nền (hằng số AWAY).
-- Không wakelock, không alarm, không mạng.
+- Không wakelock, không alarm.
+
+## Phát hành OTA
+1. Tăng `versionCode` và `versionName` (dạng x.y.z) trong `app/build.gradle`, sửa `RELEASE_NOTES.md`.
+2. Đẩy lên `main`. GitHub tự build và tạo Release gồm `TimApp.apk`, `update.json`.
+
+App chỉ tự kiểm tra tối đa một lần mỗi ngày, lúc vừa đóng màn hình tìm hoặc mở Cài đặt.
+Trước khi cài, app đối chiếu SHA-256, tên gói, phiên bản và khóa ký.
 
 `app/dev.keystore` chỉ là khóa ký dùng thử. Đổi khóa riêng trước khi phát hành.
