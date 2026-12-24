@@ -20,13 +20,13 @@ import java.util.Set;
  * Chi nhan su kien tu app man hinh chinh nen khi dung app khac thi khong chay gi.
  */
 public final class PagesService extends AccessibilityService {
-    private static final int MAX_NODES = 250, LOG = 8;
+    private static final int MAX_NODES = 400, LOG = 8;
     private static PagesService live;
     /** Nhat ky chan doan: chi co ten khung va vi tri, khong co chu tren man hinh. */
     private static final ArrayDeque<String> log = new ArrayDeque<>();
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable scan = this::scan;
+    private final Runnable scan = this::scan, late = this::scan;
     private String home = "";
     private boolean dockSeen;
 
@@ -75,8 +75,8 @@ public final class PagesService extends AccessibilityService {
     /** Gop cac su kien don dap thanh hai lan xem: mot lan som de an nhanh, mot lan sau khi hoat anh xong. */
     private void soon() {
         if (!main.hasCallbacks(scan)) main.postDelayed(scan, 90);
-        main.removeCallbacksAndMessages(this);
-        main.postDelayed(scan, this, 450);
+        main.removeCallbacks(late);
+        main.postDelayed(late, 450);
     }
 
     private void pages(AccessibilityEvent e) {
@@ -97,8 +97,8 @@ public final class PagesService extends AccessibilityService {
     }
 
     /**
-     * Man hinh chinh dang bi che khi co mot trong ba dau hieu:
-     * khung nhom app chiem phan lon man hinh, co o nhap chu (ten nhom, o tim), hoac hang dock bien mat.
+     * Man hinh chinh dang bi che khi co o nhap chu (ten nhom, o tim),
+     * hoac hang dock bien mat (truoc do da thay dock, hoac co khung nhom app lon).
      */
     private void scan() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -132,8 +132,9 @@ public final class PagesService extends AccessibilityService {
                 if (k != null) queue.add(k);
             }
         }
-        if (dock > 0 && !folder && !edit) dockSeen = true;
-        boolean covered = folder || edit || (dockSeen && dock == 0);
+        if (dock > 0 && !edit) dockSeen = true;
+        // Dock con do thi khong coi la mo nhom app: co may dat ten "folder" cho khung luon hien
+        boolean covered = edit || (dock == 0 && (folder || dockSeen));
         note("covered=" + covered + " folder=" + folder + " edit=" + edit + " dock=" + dock
                 + " pages=" + pages + " " + all.toShortString() + "\n" + String.join(" ", seenIds));
         OverlayService.setCovered(covered);
