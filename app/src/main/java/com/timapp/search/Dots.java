@@ -12,20 +12,21 @@ import java.util.regex.Pattern;
  */
 final class Dots {
     static final int MIN = 1, MAX = 12;
-    /** Khoang cach hai cham theo be ngang man hinh, do tu anh chup may that. */
-    private static final float STEP = 0.0376f;
+    /** Khoang cach hai cham (dp), do tu anh chup may that. */
+    private static final float STEP = 13.5f;
     private static final Pattern PAGE = Pattern.compile("(\\d{1,2})\\D{1,12}(\\d{1,2})");
 
     private Dots() {}
 
     static int count(Context c) { return Prefs.of(c).getInt("dots", 4); }
 
-    static float x(Context c) {
+    /** Vi tri ngang (0..1) tren man hinh rong widthDp. */
+    static float x(Context c, float widthDp) {
         SharedPreferences p = Prefs.of(c);
-        return shift(Prefs.x(c), count(c) - p.getInt("cal", 4));
+        if (p.contains("x") && !p.contains("w")) p.edit().putFloat("w", widthDp).apply();   // Ban cu chua luu be ngang
+        return Fit.x(Prefs.x(c), p.getFloat("w", Fit.REF), widthDp)
+                + (count(c) - p.getInt("cal", 4)) * STEP / 2 / widthDp;
     }
-
-    static float shift(float x, int extra) { return x + extra * STEP / 2; }
 
     /** Nguoi dung tu chinh: tin so nay, lan doc sau se lay lam moc moi. */
     static void set(Context c, int n) {

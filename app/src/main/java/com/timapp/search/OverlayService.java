@@ -120,7 +120,6 @@ public final class OverlayService extends Service implements DotButton.Host {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (button == null) return START_NOT_STICKY;
-        button.setIconSize(Prefs.size(this));
         place();
         wm.updateViewLayout(button, lp);
         if (i != null && EDIT.equals(i.getAction())) edit(true);
@@ -148,7 +147,11 @@ public final class OverlayService extends Service implements DotButton.Host {
 
     private void place() {
         Rect r = screenRect();
-        lp.x = Math.round(Dots.x(this) * r.width() - lp.width / 2f);
+        float dp = getResources().getDisplayMetrics().density;
+        int size = Fit.size(this);
+        button.setIconSize(size);
+        lp.width = lp.height = Math.round(Math.max(44, size + 24) * dp);   // Vung cham luon du lon
+        lp.x = Math.round(Dots.x(this, r.width() / dp) * r.width() - lp.width / 2f);
         lp.y = Math.round(Prefs.y(this) * r.height() - lp.height / 2f);
     }
 
@@ -174,6 +177,7 @@ public final class OverlayService extends Service implements DotButton.Host {
             Prefs.of(this).edit()
                     .putFloat("x", (lp.x + lp.width / 2f) / r.width())
                     .putFloat("y", (lp.y + lp.height / 2f) / r.height())
+                    .putFloat("w", r.width() / getResources().getDisplayMetrics().density)
                     .putInt("cal", Dots.count(this))
                     .apply();
         }

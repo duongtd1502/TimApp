@@ -1,2 +1,2 @@
-- Nền màn hình tìm sáng hơn, chữ trắng dễ đọc.
-- Nút tự dịch theo số chấm trang: chọn số chấm trong Cài đặt, hoặc bật Tự nhận số chấm.
+- Cỡ nút tự chỉnh theo kích thước màn hình. Kéo thanh Cỡ nút để tự chọn.
+- Nút giữ đúng khoảng cách với dãy chấm khi gập mở máy, xoay máy hoặc đổi cỡ hiển thị.

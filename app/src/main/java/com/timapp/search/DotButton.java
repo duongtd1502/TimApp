@@ -21,8 +21,7 @@ final class DotButton extends View {
     private final Host host;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float dp;
-    private float size, downX, downY, lastX, lastY;
+    private float dp, size, downX, downY, lastX, lastY;
     private boolean editing, dragged, fired;
     private final Runnable longPress = this::held;
 
@@ -38,7 +37,7 @@ final class DotButton extends View {
         ring.setColor(0xFFF6C684);
         setContentDescription("Tìm ứng dụng");
         setOnClickListener(v -> host.open());
-        setIconSize(Prefs.size(c));
+        setIconSize(Fit.size(c));
     }
 
     private void held() {
@@ -48,6 +47,8 @@ final class DotButton extends View {
     }
 
     void setIconSize(int sizeDp) {
+        dp = getResources().getDisplayMetrics().density;
+        ring.setStrokeWidth(2 * dp);
         size = sizeDp * dp;
         line.setStrokeWidth(size * 0.1f);
         line.setShadowLayer(1.5f * dp, 0, 0, 0x99000000);

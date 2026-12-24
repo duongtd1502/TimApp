@@ -23,8 +23,9 @@ import android.widget.Toast;
 public final class SettingsActivity extends Activity {
     private Ui ui;
     private PreviewView preview;
-    private Ui.Row overlay, usage, on, update, auto, pages;
+    private Ui.Row overlay, usage, on, update, auto, pages, fit;
     private TextView updateNote, buttonNote, dotCount;
+    private SeekBar sizeBar;
     private final Ota.Listener onOta = this::bindUpdate;
 
     @Override protected void onCreate(Bundle b) {
@@ -64,7 +65,14 @@ public final class SettingsActivity extends Activity {
         on = ui.row(R.drawable.ic_search, Ui.BLUE, "Hiện nút tìm").asToggle(v -> toggle());
         Ui.Row move = ui.row(R.drawable.ic_move, Ui.ORANGE, "Chỉnh vị trí").chevron().tap(v -> move());
         pages = ui.row(R.drawable.ic_sync, Ui.PURPLE, "Tự nhận số chấm").asToggle(v -> pages());
-        LinearLayout first = ui.group(box, "", on.view, slider(), move.view, stepper(), pages.view);
+        fit = ui.row(R.drawable.ic_layers, Ui.GREEN, "Tự chỉnh cỡ nút").asToggle(v -> {
+            boolean next = !Fit.auto(this);
+            // Tat tu dong thi giu nguyen co dang thay, khong nhay ve co cu
+            Prefs.of(this).edit().putInt("size", Fit.size(this)).putBoolean("fit", next).apply();
+            OverlayService.sync(this);
+            bind();
+        });
+        LinearLayout first = ui.group(box, "", on.view, slider(), fit.view, move.view, stepper(), pages.view);
         first.addView(preview, 0);
         buttonNote = ui.foot(box, "");
 
@@ -89,7 +97,7 @@ public final class SettingsActivity extends Activity {
         Ui.Row demo = ui.row(R.drawable.ic_grid, Ui.ORANGE, "Mở thử màn hình tìm").chevron()
                 .tap(v -> startActivity(new Intent(this, SearchActivity.class)));
         Ui.Row reset = ui.row(R.drawable.ic_sync, Ui.GRAY, "Đưa nút về vị trí mặc định").tap(v -> {
-            Prefs.of(this).edit().remove("x").remove("y").remove("cal").apply();
+            Prefs.of(this).edit().remove("x").remove("y").remove("cal").remove("w").apply();
             OverlayService.sync(this);
             bind();
             toast("Đã đưa về vị trí mặc định");
@@ -120,9 +128,9 @@ public final class SettingsActivity extends Activity {
         TextView label = ui.label(17, ui.text);
         label.setText("Cỡ nút");
         row.addView(label);
-        SeekBar bar = new SeekBar(this);
+        SeekBar bar = sizeBar = new SeekBar(this);
         bar.setMax(16);
-        bar.setProgress(Prefs.size(this) - 12);
+        bar.setProgress(Fit.size(this) - 12);
         bar.setContentDescription("Cỡ nút tìm");
         bar.setProgressTintList(ColorStateList.valueOf(Ui.BLUE));
         bar.setProgressBackgroundTintList(ColorStateList.valueOf(ui.line));
@@ -137,7 +145,8 @@ public final class SettingsActivity extends Activity {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) { preview.show(v + 12, true, Dots.count(SettingsActivity.this)); }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {
-                Prefs.of(SettingsActivity.this).edit().putInt("size", s.getProgress() + 12).apply();
+                Prefs.of(SettingsActivity.this).edit().putInt("size", s.getProgress() + 12)
+                        .putBoolean("fit", false).apply();
                 OverlayService.sync(SettingsActivity.this);
                 bind();
             }
@@ -217,9 +226,11 @@ public final class SettingsActivity extends Activity {
         boolean draw = Settings.canDrawOverlays(this), shown = Prefs.on(this) && draw;
         on.on(shown);
         boolean access = HomeWatcher.allowed(this), missing = shown && !access;
-        preview.show(Prefs.size(this), shown && access, Dots.count(this));
+        preview.show(Fit.size(this), shown && access, Dots.count(this));
         dotCount.setText(String.valueOf(Dots.count(this)));
         pages.on(PagesService.enabled(this));
+        fit.on(Fit.auto(this));
+        sizeBar.setProgress(Fit.size(this) - 12);
         granted(overlay, draw);
         granted(usage, access);
         buttonNote.setText(missing
