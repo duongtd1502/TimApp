@@ -1,5 +1,6 @@
 package com.timapp.search;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
@@ -34,6 +35,7 @@ final class AppRepo {
     }
 
     private final LauncherApps launcherApps;
+    private final ComponentName self;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> new Thread(() -> {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
@@ -51,6 +53,7 @@ final class AppRepo {
 
     private AppRepo(Context c) {
         launcherApps = c.getSystemService(LauncherApps.class);
+        self = DockIcon.name(c);
         iconPx = Math.round(46 * c.getResources().getDisplayMetrics().density);
         locales = c.getResources().getConfiguration().getLocales().toLanguageTags();
         launcherApps.registerCallback(new LauncherApps.Callback() {
@@ -91,7 +94,10 @@ final class AppRepo {
             List<AppItem> out = new ArrayList<>();
             for (UserHandle u : launcherApps.getProfiles()) {
                 try {
-                    for (LauncherActivityInfo i : launcherApps.getActivityList(null, u)) out.add(new AppItem(i));
+                    for (LauncherActivityInfo i : launcherApps.getActivityList(null, u)) {
+                        // Icon nay chi mo lai chinh man hinh tim
+                        if (!self.equals(i.getComponentName())) out.add(new AppItem(i));
+                    }
                 } catch (RuntimeException ignored) {
                     // Ho so dang khoa (Khong gian rieng tu, ho so cong viec)
                 }

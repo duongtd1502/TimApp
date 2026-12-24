@@ -1,1 +1,1 @@
-- Bỏ dòng tìm trên kho ứng dụng trong kết quả tìm kiếm.
+- Thêm tùy chọn tạo icon tìm kiếm để kéo vào dock. Chạm là mở thẳng màn hình tìm, không cần quyền, không chạy nền.

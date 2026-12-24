@@ -50,6 +50,20 @@
             android:theme="@style/Search"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
+        <!-- Icon keo vao dock, chi hien khi bat trong Cai dat -->
+        <activity-alias
+            android:name=".SearchIcon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_dock"
+            android:label="@string/dock_icon"
+            android:targetActivity=".SearchActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".OverlayService"
             android:exported="false"

@@ -1,4 +1,5 @@
 <resources>
+    <color name="dock_bg">#2F7CF6</color>
     <color name="icon_bg">#2B2724</color>
     <style name="Settings" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>

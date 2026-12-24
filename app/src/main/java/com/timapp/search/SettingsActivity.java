@@ -25,7 +25,7 @@ import android.widget.Toast;
 public final class SettingsActivity extends Activity {
     private Ui ui;
     private PreviewView preview;
-    private Ui.Row overlay, usage, on, update, auto, pages, fit;
+    private Ui.Row overlay, usage, on, update, auto, pages, fit, dock;
     private TextView updateNote, buttonNote, dotCount;
     private SeekBar sizeBar;
     private final Ota.Listener onOta = this::bindUpdate;
@@ -77,6 +77,16 @@ public final class SettingsActivity extends Activity {
         LinearLayout first = ui.group(box, "", on.view, slider(), fit.view, move.view, stepper(), pages.view);
         first.addView(preview, 0);
         buttonNote = ui.foot(box, "");
+
+        dock = ui.row(R.drawable.ic_search, Ui.BLUE, "Tạo icon tìm kiếm").asToggle(v -> {
+            boolean next = !DockIcon.on(this);
+            DockIcon.set(this, next);
+            dock.on(next);
+            if (next) toast("Icon Tìm kiếm sẽ hiện ở màn hình chính sau vài giây. Giữ icon rồi kéo vào dock");
+        });
+        ui.group(box, "Icon ở dock", dock.view);
+        ui.foot(box, "Icon hiện ở màn hình chính, bạn giữ rồi kéo vào dock. Chạm là mở thẳng màn hình tìm. "
+                + "Nếu chỉ dùng icon, hãy tắt Hiện nút tìm để app không chạy nền.");
 
         overlay = ui.row(R.drawable.ic_layers, Ui.PURPLE, "Hiển thị nổi").chevron()
                 .tap(v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
@@ -238,6 +248,7 @@ public final class SettingsActivity extends Activity {
         dotCount.setText(String.valueOf(Dots.count(this)));
         pages.on(PagesService.enabled(this));
         fit.on(Fit.auto(this));
+        dock.on(DockIcon.on(this));
         sizeBar.setProgress(Fit.size(this) - 12);
         granted(overlay, draw);
         granted(usage, access);
