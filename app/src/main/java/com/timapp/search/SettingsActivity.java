@@ -171,7 +171,7 @@ public final class SettingsActivity extends Activity {
     private void pages() {
         if (PagesService.enabled(this)) {
             PagesService.turnOff();
-            Prefs.of(this).edit().remove("base").apply();
+            Dots.forget(this);
             pages.on(false);
             return;
         }
@@ -184,7 +184,7 @@ public final class SettingsActivity extends Activity {
                         + "Hãy đặt đúng số chấm hiện tại trước khi bật.")
                 .setNegativeButton("Để sau", null)
                 .setPositiveButton("Mở cài đặt", (d, w) -> {
-                    Prefs.of(this).edit().remove("base").apply();
+                    Dots.forget(this);
                     open(Settings.ACTION_ACCESSIBILITY_SETTINGS, false);
                 })
                 .show();

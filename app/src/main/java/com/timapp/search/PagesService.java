@@ -50,6 +50,7 @@ public final class PagesService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         int n = 0;
+        String how = "count";
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             AccessibilityNodeInfo from = e.getSource();
             if (from == null || !workspace(from)) return;   // Bo qua thu muc, ngan ung dung
@@ -57,6 +58,7 @@ public final class PagesService extends AccessibilityService {
             if (n < 2 && e.getMaxScrollX() > 0) {
                 Rect r = new Rect();
                 from.getBoundsInScreen(r);
+                how = "width";
                 if (r.width() > 0) n = Math.round(e.getMaxScrollX() / (float) r.width()) + 1;
             }
         }
@@ -64,9 +66,10 @@ public final class PagesService extends AccessibilityService {
             long now = SystemClock.uptimeMillis();
             if (lastLook != 0 && now - lastLook < 2000) return;
             lastLook = now;
+            how = "tree";
             n = look(getRootInActiveWindow());
         }
-        if (n >= 1 && n <= 20) Dots.detected(this, n);
+        if (n >= 1 && n <= 20) Dots.detected(this, how, n);
     }
 
     private static String id(AccessibilityNodeInfo n) {

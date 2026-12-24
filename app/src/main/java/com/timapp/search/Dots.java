@@ -29,18 +29,26 @@ final class Dots {
 
     /** Nguoi dung tu chinh: tin so nay, lan doc sau se lay lam moc moi. */
     static void set(Context c, int n) {
-        Prefs.of(c).edit().putInt("dots", Math.max(MIN, Math.min(MAX, n))).remove("base").apply();
+        Prefs.of(c).edit().putInt("dots", Math.max(MIN, Math.min(MAX, n))).apply();
+        forget(c);
         OverlayService.replace();
     }
 
-    static void detected(Context c, int pages) {
+    /** Bo moc cu de lan doc sau lay lai theo so cham dang chon. */
+    static void forget(Context c) {
+        Prefs.of(c).edit().remove("base-count").remove("base-width").remove("base-tree").apply();
+    }
+
+    /** Moi cach doc co the lech nhau mot don vi (co hoac khong tinh trang phu) nen giu moc rieng. */
+    static void detected(Context c, String how, int pages) {
+        String base = "base-" + how;
         SharedPreferences p = Prefs.of(c);
         int now = count(c);
-        if (!p.contains("base")) {
-            p.edit().putInt("base", pages - now).apply();
+        if (!p.contains(base)) {
+            p.edit().putInt(base, pages - now).apply();
             return;
         }
-        int n = Math.max(MIN, Math.min(MAX, pages - p.getInt("base", 0)));
+        int n = Math.max(MIN, Math.min(MAX, pages - p.getInt(base, 0)));
         if (n == now) return;
         p.edit().putInt("dots", n).apply();
         OverlayService.replace();
