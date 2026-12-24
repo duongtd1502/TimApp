@@ -1,2 +1,1 @@
-- Nút thẳng hàng với dãy chấm trên cả Win RT và Win RT 2.
-- Ẩn nút khi mở nhóm app, ngăn ứng dụng hoặc chỉnh sửa màn hình chính (cần bật Tự nhận màn hình chính).
+- Bỏ dòng tìm trên kho ứng dụng trong kết quả tìm kiếm.

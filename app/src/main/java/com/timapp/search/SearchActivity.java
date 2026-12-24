@@ -144,7 +144,7 @@ public final class SearchActivity extends Activity {
             else if (hasUpdate && i == 0) {
                 startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 finish();
-            } else if (adapter.getItemViewType(i) == ACTION) elsewhere(i == rows.size() - 1);
+            } else if (adapter.getItemViewType(i) == ACTION) web();
         });
         list.setOnItemLongClickListener((p, v, i, id) -> {
             Object r = rows.get(i);
@@ -203,7 +203,6 @@ public final class SearchActivity extends Activity {
             for (List<AppItem> f : found) rows.addAll(f);
             if (!rows.isEmpty()) best = (AppItem) rows.get(0);
             else rows.add("Không có ứng dụng phù hợp");
-            rows.add("Tìm “" + query + "” trên kho ứng dụng");
             rows.add("Tìm “" + query + "” trên web");
         }
         rail.setLetters(letters.toString());
@@ -222,15 +221,12 @@ public final class SearchActivity extends Activity {
         }
     }
 
-    private void elsewhere(boolean web) {
-        Intent i = web
-                ? new Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
-                : new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?c=apps&q=" + Uri.encode(query)));
+    private void web() {
+        Intent i = new Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query);
         try {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         } catch (ActivityNotFoundException e) {
-            if (!web) { failed(); return; }
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -277,7 +273,7 @@ public final class SearchActivity extends Activity {
             Object r = rows.get(i);
             if (r instanceof AppItem) return APP;
             if (hasUpdate && i == 0) return ACTION;
-            return !query.isEmpty() && i >= rows.size() - 2 ? ACTION : HEADER;
+            return !query.isEmpty() && i >= rows.size() - 1 ? ACTION : HEADER;
         }
 
         @Override public View getView(int i, View v, ViewGroup parent) {
