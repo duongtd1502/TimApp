@@ -1,0 +1,12 @@
+<resources>
+    <color name="icon_bg">#2B2724</color>
+    <style name="Settings" parent="@android:style/Theme.DeviceDefault.DayNight" />
+    <style name="Search" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#F6C684</item>
+    </style>
+</resources>

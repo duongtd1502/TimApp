@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.timapp.search'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.timapp.search'
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+    // Khoa ky dung thu, de ban moi cai de len ban cu. Doi khoa rieng truoc khi phat hanh.
+    signingConfigs {
+        dev {
+            storeFile file('dev.keystore')
+            storePassword 'timapp'
+            keyAlias 'dev'
+            keyPassword 'timapp'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.dev }
+        release { signingConfig signingConfigs.dev; minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
